@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amazon Listing Generator Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-card: #1a1a26;
+  --bg-input: #0f0f18;
+  --accent: #ff6b2b;
+  --accent-glow: rgba(255, 107, 43, 0.15);
+  --text-primary: #f0ede8;
+  --text-secondary: #8a8698;
+  --text-muted: #5a5668;
+  --border: #2a2a3a;
+  --success: #34d399;
+  --error: #f87171;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --gradient-1: linear-gradient(135deg, #ff6b2b 0%, #ff3d7f 100%);
+  --radius: 12px;
+  --radius-lg: 20px;
+  --shadow-glow: 0 0 40px rgba(255, 107, 43, 0.08);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Outfit', sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; }
+body::before { content: ''; position: fixed; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle at 30% 20%, rgba(255, 107, 43, 0.03) 0%, transparent 50%), radial-gradient(circle at 70% 80%, rgba(255, 61, 127, 0.02) 0%, transparent 50%); animation: bgShift 20s ease-in-out infinite alternate; z-index: 0; pointer-events: none; }
+@keyframes bgShift { 0% { transform: translate(0,0) rotate(0deg); } 100% { transform: translate(-5%,-5%) rotate(3deg); } }
+.topbar { position: sticky; top: 0; z-index: 100; background: rgba(10,10,15,0.85); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); padding: 0 2rem; }
+.topbar-inner { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.logo { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.5px; }
+.logo-icon { width: 36px; height: 36px; background: var(--gradient-1); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 900; color: white; box-shadow: 0 4px 15px rgba(255,107,43,0.3); }
+.topbar-controls { display: flex; align-items: center; gap: 12px; }
+.lang-selector { background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); padding: 8px 12px; font-family: 'Outfit', sans-serif; font-size: 0.85rem; cursor: pointer; }
+.lang-selector:focus { outline: none; border-color: var(--accent); }
+.api-key-btn { display: flex; align-items: center; gap: 6px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); padding: 8px 14px; font-family: 'Outfit', sans-serif; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; }
+.api-key-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+.api-key-btn.connected { border-color: var(--success); color: var(--success); }
+/* Tabs */
+.tab-nav { display: flex; gap: 0; background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 0 2rem; }
+.tab-nav-inner { max-width: 1400px; margin: 0 auto; display: flex; gap: 0; width: 100%; }
+.tab-btn { padding: 14px 24px; font-family: 'Outfit', sans-serif; font-size: 0.95rem; font-weight: 600; color: var(--text-muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+.tab-btn:hover { color: var(--text-secondary); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-btn .tab-count { background: var(--bg-input); padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-family: 'Space Mono', monospace; }
+.tab-btn.active .tab-count { background: rgba(255,107,43,0.15); color: var(--accent); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+/* Saved listings */
+.saved-container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+.saved-header { text-align: center; padding: 2rem 0; }
+.saved-header h2 { font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; }
+.saved-empty { text-align: center; padding: 4rem 2rem; color: var(--text-muted); }
+.saved-empty-icon { font-size: 4rem; margin-bottom: 1rem; opacity: 0.3; }
+.saved-empty p { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 1.25rem; }
+.saved-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; transition: all 0.25s; position: relative; }
+.saved-card:hover { border-color: rgba(255,107,43,0.3); box-shadow: var(--shadow-glow); transform: translateY(-2px); }
+.saved-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+.saved-card-name { font-weight: 700; font-size: 1.05rem; color: var(--text-primary); word-break: break-word; flex: 1; margin-right: 12px; }
+.saved-card-date { font-size: 0.72rem; color: var(--text-muted); font-family: 'Space Mono', monospace; white-space: nowrap; }
+.saved-card-lang { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 600; background: rgba(255,107,43,0.1); color: var(--accent); margin-bottom: 0.75rem; }
+.saved-card-title { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; background: var(--bg-input); padding: 10px 12px; border-radius: 8px; border-left: 3px solid var(--accent); }
+.saved-card-stats { display: flex; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+.saved-card-stat { font-size: 0.72rem; color: var(--text-muted); font-family: 'Space Mono', monospace; background: var(--bg-input); padding: 4px 8px; border-radius: 6px; }
+.saved-card-actions { display: flex; gap: 8px; }
+.saved-card-actions button { flex: 1; padding: 10px; border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid var(--border); }
+.btn-load { background: var(--gradient-1); color: white; border: none !important; }
+.btn-load:hover { box-shadow: 0 4px 15px rgba(255,107,43,0.3); transform: translateY(-1px); }
+.btn-delete { background: transparent; color: var(--error); border-color: rgba(248,113,113,0.3) !important; }
+.btn-delete:hover { background: rgba(248,113,113,0.1); }
+.btn-rename { background: transparent; color: var(--text-secondary); }
+.btn-rename:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+/* Save button in results */
+.btn-save-listing { background: var(--bg-card); border: 1px solid var(--accent); border-radius: 12px; color: var(--accent); padding: 14px 32px; font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-left: 12px; }
+.btn-save-listing:hover { background: rgba(255,107,43,0.1); box-shadow: 0 0 20px rgba(255,107,43,0.15); }
+/* Save modal */
+.save-modal-content { padding: 0.5rem 0; }
+.save-modal-content input { width: 100%; padding: 12px 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; color: var(--text-primary); font-family: 'Outfit', sans-serif; font-size: 0.95rem; margin-bottom: 1rem; }
+.save-modal-content input:focus { outline: none; border-color: var(--accent); }
+.main-container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 2rem; }
+.hero { text-align: center; padding: 3rem 0 2.5rem; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 900; letter-spacing: -1.5px; line-height: 1.1; margin-bottom: 1rem; }
+.hero h1 .gradient-text { background: var(--gradient-1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.hero p { font-size: 1.1rem; color: var(--text-secondary); max-width: 600px; margin: 0 auto; line-height: 1.6; }
+.steps-bar { display: flex; justify-content: center; margin-bottom: 2.5rem; flex-wrap: wrap; }
+.step-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: default; }
+.step-num { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; border: 2px solid var(--border); color: var(--text-muted); transition: all 0.3s; font-family: 'Space Mono', monospace; }
+.step-item.active .step-num { background: var(--gradient-1); border-color: var(--accent); color: white; box-shadow: 0 0 20px rgba(255,107,43,0.3); }
+.step-item.done .step-num { background: var(--success); border-color: var(--success); color: white; }
+.step-label { font-size: 0.82rem; color: var(--text-muted); font-weight: 500; transition: color 0.3s; }
+.step-item.active .step-label { color: var(--text-primary); }
+.step-item.done .step-label { color: var(--success); }
+.step-connector { width: 28px; height: 2px; background: var(--border); align-self: center; }
+.step-connector.done { background: var(--success); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+@media (max-width: 900px) { .form-grid { grid-template-columns: 1fr; } }
+.form-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.75rem; transition: all 0.3s ease; position: relative; overflow: hidden; }
+.form-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--gradient-1); opacity: 0; transition: opacity 0.3s; }
+.form-card:focus-within::before { opacity: 1; }
+.form-card:focus-within { border-color: rgba(255,107,43,0.3); box-shadow: var(--shadow-glow); }
+.form-card.full-width { grid-column: 1 / -1; }
+.card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+.card-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; background: var(--accent-glow); flex-shrink: 0; }
+.card-title { font-size: 1rem; font-weight: 700; letter-spacing: -0.3px; }
+.card-subtitle { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+textarea, input[type="text"], input[type="password"], input[type="url"] { width: 100%; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-primary); font-family: 'Outfit', sans-serif; font-size: 0.92rem; padding: 14px 16px; resize: vertical; transition: all 0.2s; line-height: 1.6; }
+textarea:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,43,0.1); }
+textarea::placeholder, input::placeholder { color: var(--text-muted); }
+textarea { min-height: 140px; }
+.textarea-tall { min-height: 200px; }
+.url-input-wrapper { position: relative; }
+.url-input-wrapper input { padding-left: 42px; }
+.url-input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 1rem; color: var(--text-muted); pointer-events: none; }
+.url-hint { margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; display: flex; align-items: flex-start; gap: 6px; }
+.file-upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 2rem; text-align: center; cursor: pointer; transition: all 0.3s; }
+.file-upload-zone:hover, .file-upload-zone.dragover { border-color: var(--accent); background: var(--accent-glow); }
+.file-upload-zone.has-file { border-color: var(--success); border-style: solid; background: rgba(52,211,153,0.05); }
+.file-upload-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+.file-upload-text { font-size: 0.9rem; color: var(--text-secondary); }
+.file-upload-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
+.file-upload-name { font-size: 0.9rem; color: var(--success); font-weight: 600; margin-top: 6px; }
+.file-input { display: none; }
+.keywords-preview { margin-top: 1rem; max-height: 250px; overflow-y: auto; background: var(--bg-input); border-radius: var(--radius); padding: 12px; display: none; }
+.keywords-preview.visible { display: block; }
+.keywords-preview::-webkit-scrollbar { width: 6px; }
+.keywords-preview::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.kw-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.kw-word { color: var(--text-secondary); }
+.kw-vol { color: var(--accent); font-family: 'Space Mono', monospace; font-size: 0.75rem; }
+.generate-section { text-align: center; margin: 2rem 0; }
+.btn-generate { background: var(--gradient-1); color: white; border: none; border-radius: 14px; padding: 18px 48px; font-family: 'Outfit', sans-serif; font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 25px rgba(255,107,43,0.3); display: inline-flex; align-items: center; }
+.btn-generate:hover { transform: translateY(-2px); box-shadow: 0 8px 35px rgba(255,107,43,0.4); }
+.btn-generate:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-generate .spinner { display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 10px; }
+.btn-generate.loading .spinner { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.progress-bar { display: none; width: 100%; max-width: 400px; height: 4px; background: var(--bg-input); border-radius: 2px; margin: 1rem auto 0; overflow: hidden; }
+.progress-bar.visible { display: block; }
+.progress-fill { height: 100%; background: var(--gradient-1); border-radius: 2px; width: 0%; transition: width 0.5s ease; }
+.progress-status { display: none; text-align: center; margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary); }
+.progress-status.visible { display: block; }
+.results-section { display: none; margin-top: 2rem; }
+.results-section.visible { display: block; }
+.results-header { text-align: center; margin-bottom: 2rem; }
+.results-header h2 { font-size: 1.8rem; font-weight: 800; letter-spacing: -1px; }
+.result-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 1.5rem; overflow: hidden; animation: fadeUp 0.5s ease forwards; opacity: 0; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.result-block:nth-child(1) { animation-delay: 0.1s; }
+.result-block:nth-child(2) { animation-delay: 0.2s; }
+.result-block:nth-child(3) { animation-delay: 0.3s; }
+.result-block:nth-child(4) { animation-delay: 0.4s; }
+.result-label { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; background: rgba(255,107,43,0.05); border-bottom: 1px solid var(--border); }
+.result-label-left { display: flex; align-items: center; gap: 10px; }
+.result-tag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); font-family: 'Space Mono', monospace; }
+.result-char-count { font-size: 0.75rem; color: var(--text-muted); font-family: 'Space Mono', monospace; }
+.copy-btn { background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); padding: 6px 14px; font-family: 'Outfit', sans-serif; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+.copy-btn.copied { border-color: var(--success); color: var(--success); }
+.result-content { padding: 1.5rem; font-size: 0.95rem; line-height: 1.7; color: var(--text-primary); white-space: pre-wrap; }
+.copy-all-section { text-align: center; margin: 2rem 0; }
+.btn-copy-all { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; color: var(--text-primary); padding: 14px 32px; font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.btn-copy-all:hover { border-color: var(--accent); box-shadow: var(--shadow-glow); }
+
+/* ===== ANALYSIS SECTION ===== */
+.analysis-section { display: none; margin-top: 2.5rem; }
+.analysis-section.visible { display: block; }
+.analysis-header { text-align: center; margin-bottom: 2rem; }
+.analysis-header h2 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.5px; }
+.analysis-header p { color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.5rem; }
+.analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 900px) { .analysis-grid { grid-template-columns: 1fr; } }
+.analysis-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; animation: fadeUp 0.5s ease forwards; opacity: 0; }
+.analysis-card:nth-child(1) { animation-delay: 0.15s; }
+.analysis-card:nth-child(2) { animation-delay: 0.25s; }
+.analysis-card:nth-child(3) { animation-delay: 0.35s; }
+.analysis-card:nth-child(4) { animation-delay: 0.45s; }
+.analysis-card.full-width { grid-column: 1 / -1; }
+.analysis-card-header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.analysis-card-header.kw-header { background: rgba(255,107,43,0.05); }
+.analysis-card-header.bullets-header { background: rgba(52,211,153,0.05); }
+.analysis-card-header.review-header { background: rgba(96,165,250,0.05); }
+.analysis-card-header.strategy-header { background: rgba(251,191,36,0.05); }
+.analysis-card-icon { font-size: 1.3rem; }
+.analysis-card-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; font-family: 'Space Mono', monospace; }
+.analysis-card-title.kw-color { color: var(--accent); }
+.analysis-card-title.bullets-color { color: var(--success); }
+.analysis-card-title.review-color { color: var(--info); }
+.analysis-card-title.strategy-color { color: var(--warning); }
+.analysis-card-body { padding: 1.5rem; }
+.analysis-card-body p { font-size: 0.9rem; line-height: 1.7; color: var(--text-secondary); margin-bottom: 1rem; }
+.analysis-card-body p:last-child { margin-bottom: 0; }
+.kw-chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.75rem; }
+.kw-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,107,43,0.08); border: 1px solid rgba(255,107,43,0.2); border-radius: 20px; padding: 6px 14px; font-size: 0.8rem; color: var(--text-primary); }
+.kw-chip .kw-chip-vol { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--accent); background: rgba(255,107,43,0.12); border-radius: 10px; padding: 2px 8px; }
+.review-insight { padding: 12px 16px; background: var(--bg-input); border-radius: 10px; margin-bottom: 10px; border-left: 3px solid var(--info); }
+.review-insight:last-child { margin-bottom: 0; }
+.review-insight .insight-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.review-insight .insight-label.negative { color: var(--error); }
+.review-insight .insight-label.opportunity { color: var(--warning); }
+.review-insight p { font-size: 0.85rem !important; margin-bottom: 0 !important; }
+.bullet-explanation { padding: 12px 16px; background: var(--bg-input); border-radius: 10px; margin-bottom: 10px; border-left: 3px solid var(--success); }
+.bullet-explanation:last-child { margin-bottom: 0; }
+.bullet-explanation .be-number { font-size: 0.7rem; font-weight: 700; color: var(--success); font-family: 'Space Mono', monospace; letter-spacing: 1px; margin-bottom: 4px; }
+.bullet-explanation p { font-size: 0.85rem !important; margin-bottom: 0 !important; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.visible { display: flex; }
+.modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; max-width: 480px; width: 90%; }
+.modal h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+.modal p { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.5; }
+.modal-actions { display: flex; gap: 10px; margin-top: 1.5rem; }
+.btn-modal { flex: 1; padding: 12px; border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
+.btn-modal.primary { background: var(--gradient-1); color: white; }
+.btn-modal.secondary { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-secondary); }
+.btn-modal:hover { transform: translateY(-1px); }
+
+/* Toast */
+.toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 24px; font-size: 0.9rem; color: var(--text-primary); z-index: 2000; transition: transform 0.3s ease; box-shadow: 0 10px 40px rgba(0,0,0,0.4); max-width: 90%; text-align: center; }
+.toast.visible { transform: translateX(-50%) translateY(0); }
+.toast.error { border-color: var(--error); }
+.toast.success { border-color: var(--success); }
+
+/* Title editor */
+.title-editor { padding: 0 1.5rem 1.5rem; border-top: 1px dashed var(--border); margin-top: 0; }
+.title-editor-row { display: flex; gap: 10px; margin-top: 12px; }
+.title-editor-row input { flex: 1; padding: 10px 14px; font-size: 0.88rem; min-height: auto; resize: none; }
+.btn-retitle { background: var(--gradient-1); color: white; border: none; border-radius: 10px; padding: 10px 20px; font-family: 'Outfit', sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s; flex-shrink: 0; }
+.btn-retitle:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(255,107,43,0.3); }
+.btn-retitle:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.title-editor-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
+.bullet-select { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; color: var(--text-primary); padding: 10px 14px; font-family: 'Outfit', sans-serif; font-size: 0.85rem; cursor: pointer; flex-shrink: 0; min-width: 100px; }
+.bullet-select:focus { outline: none; border-color: var(--accent); }
+/* Export button */
+.btn-export { background: var(--bg-card); border: 1px solid var(--success); border-radius: 12px; color: var(--success); padding: 14px 32px; font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-left: 12px; }
+.btn-export:hover { background: rgba(52,211,153,0.1); box-shadow: 0 0 20px rgba(52,211,153,0.15); }
+.footer { text-align: center; padding: 3rem 0 2rem; color: var(--text-muted); font-size: 0.8rem; }
+@media (max-width: 768px) { .main-container { padding: 1rem; } .hero { padding: 2rem 0 1.5rem; } .hero h1 { font-size: 1.8rem; } .step-connector { display: none; } .form-card { padding: 1.25rem; } .btn-generate { padding: 16px 36px; font-size: 1rem; } }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-inner">
+  <div class="logo"><div class="logo-icon">A</div><span>ListingForge</span></div>
+  <div class="topbar-controls">
+    <select class="lang-selector" id="langSelector" onchange="switchLanguage(this.value)">
+      <option value="fr">🇫🇷 Français</option><option value="en">🇬🇧 English</option><option value="de">🇩🇪 Deutsch</option><option value="it">🇮🇹 Italiano</option><option value="es">🇪🇸 Español</option>
+    </select>
+    <button class="api-key-btn" id="apiKeyBtn" onclick="openApiModal()">🔑 <span data-i18n="apiKeyBtn">Clé API</span></button>
+  </div>
+</div></div>
+
+<div class="tab-nav"><div class="tab-nav-inner">
+  <button class="tab-btn active" onclick="switchTab('create')" id="tabCreate">✨ <span data-i18n="tabCreate">Créer</span></button>
+  <button class="tab-btn" onclick="switchTab('saved')" id="tabSaved">💾 <span data-i18n="tabSaved">Mes Listings</span> <span class="tab-count" id="savedCount">0</span></button>
+</div></div>
+
+<div class="modal-overlay" id="saveModal"><div class="modal">
+  <h3 data-i18n="saveModalTitle">💾 Sauvegarder le listing</h3>
+  <div class="save-modal-content">
+    <input type="text" id="saveNameInput" data-i18n-placeholder="saveNamePlaceholder" placeholder="Nom du listing (ex: Kit Purge Frein V2)...">
+  </div>
+  <div class="modal-actions">
+    <button class="btn-modal secondary" onclick="closeSaveModal()" data-i18n="modalCancel">Annuler</button>
+    <button class="btn-modal primary" onclick="confirmSave()" data-i18n="saveConfirm">Sauvegarder</button>
+  </div>
+</div></div>
+
+<div id="panelCreate" class="tab-panel active">
+
+<div class="modal-overlay" id="apiModal"><div class="modal">
+  <h3 data-i18n="modalTitle">Clé API Claude</h3>
+  <p data-i18n="modalDesc">Entrez votre clé API Anthropic pour activer la génération. Votre clé reste dans votre navigateur.</p>
+  <input type="password" id="apiKeyInput" placeholder="sk-ant-..." style="margin-bottom:0.5rem;">
+  <div class="modal-actions">
+    <button class="btn-modal secondary" onclick="closeApiModal()" data-i18n="modalCancel">Annuler</button>
+    <button class="btn-modal primary" onclick="saveApiKey()" data-i18n="modalSave">Enregistrer</button>
+  </div>
+</div></div>
+
+<div class="main-container">
+  <div class="hero">
+    <h1><span class="gradient-text" data-i18n="heroTitle">Créez des listings Amazon</span><br><span data-i18n="heroTitle2">qui convertissent.</span></h1>
+    <p data-i18n="heroDesc">Générez des titres, bullet points, descriptions et mots-clés backend optimisés grâce à l'IA — 100% orientés bénéfices clients.</p>
+  </div>
+
+  <div class="steps-bar" id="stepsBar">
+    <div class="step-item active" data-step="1"><div class="step-num">1</div><span class="step-label" data-i18n="step1">Produit</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" data-step="2"><div class="step-num">2</div><span class="step-label" data-i18n="step2">Mots-clés</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" data-step="3"><div class="step-num">3</div><span class="step-label" data-i18n="step3">Concurrent</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" data-step="4"><div class="step-num">4</div><span class="step-label" data-i18n="step4">Reviews</span></div>
+    <div class="step-connector"></div>
+    <div class="step-item" data-step="5"><div class="step-num">5</div><span class="step-label" data-i18n="step5">Génération</span></div>
+  </div>
+
+  <div class="form-grid">
+    <div class="form-card">
+      <div class="card-header"><div class="card-icon">📦</div><div><div class="card-title" data-i18n="card1Title">Description du produit</div><div class="card-subtitle" data-i18n="card1Sub">Expliquez votre produit dans sa globalité</div></div></div>
+      <textarea id="productDescription" data-i18n-placeholder="card1Placeholder" placeholder="Ex : Bouteille isotherme en acier inoxydable double paroi, conserve les boissons chaudes 12h et froides 24h..."></textarea>
+    </div>
+    <div class="form-card">
+      <div class="card-header"><div class="card-icon">📐</div><div><div class="card-title" data-i18n="card2Title">Caractéristiques spécifiques</div><div class="card-subtitle" data-i18n="card2Sub">Taille, quantité, matériaux, couleurs...</div></div></div>
+      <textarea id="productSpecs" data-i18n-placeholder="card2Placeholder" placeholder="Ex : Capacité : 500ml / Taille : 26cm x 7cm / Poids : 350g..."></textarea>
+    </div>
+    <div class="form-card">
+      <div class="card-header"><div class="card-icon">📊</div><div><div class="card-title" data-i18n="card3Title">Mots-clés Helium10</div><div class="card-subtitle" data-i18n="card3Sub">Importez votre fichier Excel de mots-clés</div></div></div>
+      <div class="file-upload-zone" id="fileZone" onclick="document.getElementById('fileInput').click()">
+        <div class="file-upload-icon">📁</div>
+        <div class="file-upload-text" data-i18n="fileUploadText">Cliquez ou déposez votre fichier Excel ici</div>
+        <div class="file-upload-hint" data-i18n="fileUploadHint">.xlsx, .xls ou .csv — Export Helium10</div>
+        <div class="file-upload-name" id="fileName"></div>
+        <input type="file" class="file-input" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+      </div>
+      <div class="keywords-preview" id="keywordsPreview"></div>
+    </div>
+    <div class="form-card">
+      <div class="card-header"><div class="card-icon">🎯</div><div><div class="card-title" data-i18n="card4Title">Listing concurrent</div><div class="card-subtitle" data-i18n="card4Sub">Copiez-collez le listing du concurrent principal</div></div></div>
+      <textarea id="competitorListing" class="textarea-tall" data-i18n-placeholder="card4Placeholder" placeholder="Collez ici le titre, les bullet points et la description du listing concurrent..."></textarea>
+    </div>
+
+    <!-- Card 4b: Competitor Title -->
+    <div class="form-card">
+      <div class="card-header"><div class="card-icon">🏷️</div><div><div class="card-title" data-i18n="card4bTitle">Titre du concurrent</div><div class="card-subtitle" data-i18n="card4bSub">Collez le titre exact du concurrent pour s'en inspirer</div></div></div>
+      <input type="text" id="competitorTitle" data-i18n-placeholder="card4bPlaceholder" placeholder="Ex : Kit Purge Frein Voiture Professionnel - Purgeur de Frein Automatique avec Manomètre et Adaptateurs...">
+      <div class="url-hint" style="margin-top:8px"><span>💡</span><span data-i18n="card4bHint">L'IA s'inspirera de la structure et des mots-clés de ce titre pour créer un titre encore meilleur.</span></div>
+    </div>
+
+    <!-- Card 5: Reviews -->
+    <div class="form-card full-width">
+      <div class="card-header"><div class="card-icon">⭐</div><div><div class="card-title" data-i18n="card5Title">Avis clients du concurrent</div><div class="card-subtitle" data-i18n="card5Sub">Collez l'URL Amazon du concurrent ou copiez directement les avis</div></div></div>
+      <div class="url-input-wrapper">
+        <span class="url-input-icon">🔗</span>
+        <input type="url" id="reviewUrl" data-i18n-placeholder="card5UrlPlaceholder" placeholder="https://www.amazon.fr/dp/B0XXXXXXXX">
+      </div>
+      <div class="url-hint"><span>💡</span><span data-i18n="card5Hint">L'IA analysera les avis négatifs pour identifier les failles du concurrent et adapter votre listing. Vous pouvez aussi coller les avis ci-dessous.</span></div>
+      <textarea id="reviewsText" style="margin-top:12px;min-height:100px;" data-i18n-placeholder="card5TextPlaceholder" placeholder="Optionnel : copiez-collez ici les avis clients (surtout 1-3 étoiles)..."></textarea>
+    </div>
+  </div>
+
+  <div class="generate-section">
+    <button class="btn-generate" id="generateBtn" onclick="generateListing()">
+      <span class="spinner"></span>
+      <span class="btn-text" data-i18n="generateBtn">🚀 Générer mon listing</span>
+    </button>
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-status" id="progressStatus"></div>
+  </div>
+
+  <div class="results-section" id="resultsSection">
+    <div class="results-header"><h2><span class="gradient-text" data-i18n="resultsTitle">Votre listing optimisé</span> ✨</h2></div>
+    <div class="result-block"><div class="result-label"><div class="result-label-left"><span class="result-tag" data-i18n="resultTitleTag">TITRE</span><span class="result-char-count" id="titleCount"></span></div><button class="copy-btn" onclick="copyBlock('titleContent',this)">📋 <span data-i18n="copy">Copier</span></button></div><div class="result-content" id="titleContent"></div>
+      <div class="title-editor">
+        <div class="title-editor-hint" data-i18n="titleEditorHint">✏️ Pas satisfait du titre ? Décrivez ce que vous voulez changer :</div>
+        <div class="title-editor-row">
+          <input type="text" id="titleEditRequest" data-i18n-placeholder="titleEditPlaceholder" placeholder="Ex : Mets 'Kit Purge Frein' en premier, ajoute 'Professionnel'...">
+          <button class="btn-retitle" id="retitleBtn" onclick="regenerateTitle()">🔄 <span data-i18n="retitleBtn">Modifier</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="result-block"><div class="result-label"><div class="result-label-left"><span class="result-tag" data-i18n="resultBulletsTag">BULLET POINTS</span></div><button class="copy-btn" onclick="copyBlock('bulletsContent',this)">📋 <span data-i18n="copy">Copier</span></button></div><div class="result-content" id="bulletsContent"></div>
+      <div class="title-editor">
+        <div class="title-editor-hint" data-i18n="bulletEditorHint">✏️ Modifier un bullet point ou en ajouter un nouvel angle :</div>
+        <div class="title-editor-row">
+          <select class="bullet-select" id="bulletSelect">
+            <option value="1">Bullet 1</option>
+            <option value="2">Bullet 2</option>
+            <option value="3">Bullet 3</option>
+            <option value="4">Bullet 4</option>
+            <option value="5">Bullet 5</option>
+            <option value="all" data-i18n-option="bulletAll">Tous</option>
+          </select>
+          <input type="text" id="bulletEditRequest" data-i18n-placeholder="bulletEditPlaceholder" placeholder="Ex : Insiste plus sur la durabilité, ajoute la garantie 2 ans...">
+          <button class="btn-retitle" id="rebulletBtn" onclick="regenerateBullet()">🔄 <span data-i18n="rebulletBtn">Modifier</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="result-block"><div class="result-label"><div class="result-label-left"><span class="result-tag" data-i18n="resultDescTag">DESCRIPTION</span><span class="result-char-count" id="descCount"></span></div><button class="copy-btn" onclick="copyBlock('descContent',this)">📋 <span data-i18n="copy">Copier</span></button></div><div class="result-content" id="descContent"></div></div>
+    <div class="result-block"><div class="result-label"><div class="result-label-left"><span class="result-tag" data-i18n="resultKeywordsTag">MOTS-CLÉS BACKEND</span><span class="result-char-count" id="kwCount"></span></div><button class="copy-btn" onclick="copyBlock('kwContent',this)">📋 <span data-i18n="copy">Copier</span></button></div><div class="result-content" id="kwContent"></div></div>
+    <div class="copy-all-section"><button class="btn-copy-all" onclick="copyAll()" data-i18n="copyAll">📋 Copier le listing complet</button><button class="btn-export" onclick="exportExcel()" data-i18n="exportBtn">📥 Exporter en Excel</button><button class="btn-save-listing" onclick="openSaveModal()" data-i18n="saveBtn">💾 Sauvegarder</button></div>
+  </div>
+
+  <!-- ANALYSIS SECTION -->
+  <div class="analysis-section" id="analysisSection">
+    <div class="analysis-header">
+      <h2>🧠 <span class="gradient-text" data-i18n="analysisTitle">Analyse stratégique</span></h2>
+      <p data-i18n="analysisSubtitle">Comprendre les choix derrière votre listing</p>
+    </div>
+    <div class="analysis-grid">
+      <div class="analysis-card"><div class="analysis-card-header kw-header"><span class="analysis-card-icon">🔑</span><span class="analysis-card-title kw-color" data-i18n="analysisKwTitle">MOTS-CLÉS INTÉGRÉS AU TITRE</span></div><div class="analysis-card-body" id="analysisKwBody"></div></div>
+      <div class="analysis-card"><div class="analysis-card-header bullets-header"><span class="analysis-card-icon">💡</span><span class="analysis-card-title bullets-color" data-i18n="analysisBulletsTitle">STRATÉGIE DES BULLET POINTS</span></div><div class="analysis-card-body" id="analysisBulletsBody"></div></div>
+      <div class="analysis-card" id="analysisReviewCard" style="display:none;"><div class="analysis-card-header review-header"><span class="analysis-card-icon">⭐</span><span class="analysis-card-title review-color" data-i18n="analysisReviewTitle">ANALYSE DES AVIS CONCURRENT</span></div><div class="analysis-card-body" id="analysisReviewBody"></div></div>
+      <div class="analysis-card" id="analysisStrategyCard"><div class="analysis-card-header strategy-header"><span class="analysis-card-icon">🎯</span><span class="analysis-card-title strategy-color" data-i18n="analysisStrategyTitle">STRATÉGIE GLOBALE</span></div><div class="analysis-card-body" id="analysisStrategyBody"></div></div>
+    </div>
+  </div>
+
+  <div class="footer">ListingForge — <span data-i18n="footer">Propulsé par Claude AI</span></div>
+</div>
+</div><!-- end panelCreate -->
+
+<!-- SAVED LISTINGS PANEL -->
+<div id="panelSaved" class="tab-panel">
+  <div class="saved-container">
+    <div class="saved-header">
+      <h2>💾 <span class="gradient-text" data-i18n="savedTitle">Mes Listings</span></h2>
+      <p style="color:var(--text-secondary)" data-i18n="savedSubtitle">Tous vos listings sauvegardés, prêts à être modifiés</p>
+    </div>
+    <div id="savedEmpty" class="saved-empty">
+      <div class="saved-empty-icon">📂</div>
+      <p data-i18n="savedEmptyTitle">Aucun listing sauvegardé</p>
+      <p style="font-size:0.85rem" data-i18n="savedEmptyDesc">Générez un listing puis cliquez sur "Sauvegarder" pour le retrouver ici.</p>
+    </div>
+    <div class="saved-grid" id="savedGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const T = {
+  fr: { apiKeyBtn:"Clé API",modalTitle:"Clé API Claude",modalDesc:"Entrez votre clé API Anthropic. Stockée uniquement dans votre navigateur.",modalCancel:"Annuler",modalSave:"Enregistrer",heroTitle:"Créez des listings Amazon",heroTitle2:"qui convertissent.",heroDesc:"Générez titres, bullet points, descriptions et mots-clés backend optimisés — 100% orientés bénéfices clients.",step1:"Produit",step2:"Mots-clés",step3:"Concurrent",step4:"Reviews",step5:"Génération",card1Title:"Description du produit",card1Sub:"Expliquez votre produit dans sa globalité",card1Placeholder:"Ex : Bouteille isotherme en acier inoxydable double paroi...",card2Title:"Caractéristiques spécifiques",card2Sub:"Taille, quantité, matériaux, couleurs...",card2Placeholder:"Ex : Capacité : 500ml / Taille : 26cm x 7cm...",card3Title:"Mots-clés Helium10",card3Sub:"Importez votre fichier Excel",fileUploadText:"Cliquez ou déposez votre fichier Excel ici",fileUploadHint:".xlsx, .xls ou .csv — Export Helium10",card4Title:"Listing concurrent",card4Sub:"Copiez-collez le listing du concurrent",card4Placeholder:"Collez ici le listing concurrent...",card5Title:"Avis clients du concurrent",card5Sub:"Collez l'URL Amazon ou copiez les avis",card5UrlPlaceholder:"https://www.amazon.fr/dp/B0XXXXXXXX",card5Hint:"L'IA analysera les avis négatifs pour identifier les failles du concurrent. Collez aussi les avis ci-dessous.",card5TextPlaceholder:"Optionnel : copiez les avis clients (surtout 1-3 étoiles)...",generateBtn:"🚀 Générer mon listing",resultsTitle:"Votre listing optimisé",resultTitleTag:"TITRE",resultBulletsTag:"BULLET POINTS",resultDescTag:"DESCRIPTION",resultKeywordsTag:"MOTS-CLÉS BACKEND",copy:"Copier",copyAll:"📋 Copier le listing complet",footer:"Propulsé par Claude AI",toastApiSaved:"✅ Clé API enregistrée !",toastCopied:"✅ Copié !",toastNoApi:"⚠️ Entrez votre clé API Claude",toastNoProduct:"⚠️ Décrivez votre produit",toastError:"❌ Erreur. Vérifiez votre clé API.",toastFileLoaded:"✅ {count} mots-clés chargés",generating:"Génération en cours...",outputLang:"français",analysisTitle:"Analyse stratégique",analysisSubtitle:"Comprendre les choix derrière votre listing",analysisKwTitle:"MOTS-CLÉS INTÉGRÉS AU TITRE",analysisBulletsTitle:"STRATÉGIE DES BULLET POINTS",analysisReviewTitle:"ANALYSE DES AVIS CONCURRENT",analysisStrategyTitle:"STRATÉGIE GLOBALE",progressStep0:"🔍 Analyse des bénéfices produit...",progressStep1:"📡 Analyse des données...",progressStep2:"✍️ Rédaction du listing...",progressStep3:"🧠 Analyse stratégique...",card4bTitle:"Titre du concurrent",card4bSub:"Collez le titre exact du concurrent",card4bPlaceholder:"Ex : Kit Purge Frein Voiture Professionnel - Purgeur Automatique...",card4bHint:"L'IA s'inspirera de la structure et des mots-clés de ce titre pour créer un titre encore meilleur.",titleEditorHint:"✏️ Pas satisfait du titre ? Décrivez ce que vous voulez changer :",titleEditPlaceholder:"Ex : Mets 'Kit Purge Frein' en premier, ajoute 'Professionnel'...",retitleBtn:"Modifier",exportBtn:"📥 Exporter en Excel",bulletEditorHint:"✏️ Modifier un bullet point ou ajuster l'angle :",bulletEditPlaceholder:"Ex : Insiste plus sur la durabilité, ajoute la garantie 2 ans...",rebulletBtn:"Modifier",bulletAll:"Tous",tabCreate:"Créer",tabSaved:"Mes Listings",savedTitle:"Mes Listings",savedSubtitle:"Tous vos listings sauvegardés, prêts à être modifiés",savedEmptyTitle:"Aucun listing sauvegardé",savedEmptyDesc:"Générez un listing puis cliquez sur « Sauvegarder » pour le retrouver ici.",saveBtn:"💾 Sauvegarder",saveModalTitle:"💾 Sauvegarder le listing",saveNamePlaceholder:"Nom du listing (ex: Kit Purge Frein V2)...",saveConfirm:"Sauvegarder",savedBtnLoad:"Charger",savedBtnDelete:"Supprimer",savedBtnRename:"Renommer",savedToastSaved:"✅ Listing sauvegardé !",savedToastDeleted:"🗑️ Listing supprimé",savedToastLoaded:"✅ Listing chargé — modifiez-le puis sauvegardez à nouveau",savedUpdated:"✅ Listing mis à jour !" },
+  en: { apiKeyBtn:"API Key",modalTitle:"Claude API Key",modalDesc:"Enter your Anthropic API key. Stored only in your browser.",modalCancel:"Cancel",modalSave:"Save",heroTitle:"Create Amazon Listings",heroTitle2:"that convert.",heroDesc:"Generate optimized titles, bullet points, descriptions and backend keywords — 100% customer benefit focused.",step1:"Product",step2:"Keywords",step3:"Competitor",step4:"Reviews",step5:"Generate",card1Title:"Product Description",card1Sub:"Describe your product globally",card1Placeholder:"E.g.: Double-wall stainless steel insulated bottle...",card2Title:"Specific Characteristics",card2Sub:"Size, quantity, materials, colors...",card2Placeholder:"E.g.: Capacity: 500ml / Size: 26cm x 7cm...",card3Title:"Helium10 Keywords",card3Sub:"Import your Excel keywords file",fileUploadText:"Click or drop your Excel file here",fileUploadHint:".xlsx, .xls or .csv — Helium10 export",card4Title:"Competitor Listing",card4Sub:"Copy-paste the competitor's listing",card4Placeholder:"Paste the competitor listing here...",card5Title:"Competitor Customer Reviews",card5Sub:"Paste the Amazon URL or reviews directly",card5UrlPlaceholder:"https://www.amazon.com/dp/B0XXXXXXXX",card5Hint:"AI will analyze negative reviews to identify competitor weaknesses. Paste reviews below too.",card5TextPlaceholder:"Optional: paste customer reviews (especially 1-3 stars)...",generateBtn:"🚀 Generate My Listing",resultsTitle:"Your Optimized Listing",resultTitleTag:"TITLE",resultBulletsTag:"BULLET POINTS",resultDescTag:"DESCRIPTION",resultKeywordsTag:"BACKEND KEYWORDS",copy:"Copy",copyAll:"📋 Copy Full Listing",footer:"Powered by Claude AI",toastApiSaved:"✅ API key saved!",toastCopied:"✅ Copied!",toastNoApi:"⚠️ Enter your Claude API key",toastNoProduct:"⚠️ Describe your product",toastError:"❌ Error. Check your API key.",toastFileLoaded:"✅ {count} keywords loaded",generating:"Generating...",outputLang:"English",analysisTitle:"Strategic Analysis",analysisSubtitle:"Understanding the choices behind your listing",analysisKwTitle:"KEYWORDS IN TITLE",analysisBulletsTitle:"BULLET POINTS STRATEGY",analysisReviewTitle:"COMPETITOR REVIEWS ANALYSIS",analysisStrategyTitle:"GLOBAL STRATEGY",progressStep0:"🔍 Analyzing product benefits...",progressStep1:"📡 Analyzing data...",progressStep2:"✍️ Writing listing...",progressStep3:"🧠 Strategic analysis...",card4bTitle:"Competitor Title",card4bSub:"Paste the competitor's exact title",card4bPlaceholder:"E.g.: Professional Brake Bleeder Kit - Automatic Brake Purge...",card4bHint:"AI will use the structure and keywords from this title to create an even better one.",titleEditorHint:"✏️ Not happy with the title? Describe what you want to change:",titleEditPlaceholder:"E.g.: Put 'Brake Bleeder Kit' first, add 'Professional'...",retitleBtn:"Modify",exportBtn:"📥 Export to Excel",bulletEditorHint:"✏️ Modify a bullet point or adjust the angle:",bulletEditPlaceholder:"E.g.: Emphasize durability more, add 2-year warranty...",rebulletBtn:"Modify",bulletAll:"All",tabCreate:"Create",tabSaved:"My Listings",savedTitle:"My Listings",savedSubtitle:"All your saved listings, ready to edit",savedEmptyTitle:"No saved listings",savedEmptyDesc:"Generate a listing then click 'Save' to find it here.",saveBtn:"💾 Save",saveModalTitle:"💾 Save Listing",saveNamePlaceholder:"Listing name (e.g.: Brake Kit V2)...",saveConfirm:"Save",savedBtnLoad:"Load",savedBtnDelete:"Delete",savedBtnRename:"Rename",savedToastSaved:"✅ Listing saved!",savedToastDeleted:"🗑️ Listing deleted",savedToastLoaded:"✅ Listing loaded — edit it then save again",savedUpdated:"✅ Listing updated!" },
+  de: { apiKeyBtn:"API-Schlüssel",modalTitle:"Claude API-Schlüssel",modalDesc:"Anthropic API-Schlüssel eingeben. Nur in Ihrem Browser gespeichert.",modalCancel:"Abbrechen",modalSave:"Speichern",heroTitle:"Amazon-Listings erstellen",heroTitle2:"die konvertieren.",heroDesc:"Optimierte Titel, Bullet Points, Beschreibungen und Backend-Keywords generieren.",step1:"Produkt",step2:"Keywords",step3:"Wettbewerber",step4:"Bewertungen",step5:"Generierung",card1Title:"Produktbeschreibung",card1Sub:"Beschreiben Sie Ihr Produkt",card1Placeholder:"Z.B.: Doppelwandige Edelstahl-Isolierflasche...",card2Title:"Spezifische Merkmale",card2Sub:"Größe, Menge, Materialien...",card2Placeholder:"Z.B.: Kapazität: 500ml...",card3Title:"Helium10 Keywords",card3Sub:"Excel-Datei importieren",fileUploadText:"Datei hierher ziehen",fileUploadHint:".xlsx, .xls oder .csv",card4Title:"Wettbewerber-Listing",card4Sub:"Listing des Wettbewerbers einfügen",card4Placeholder:"Listing hier einfügen...",card5Title:"Kundenbewertungen",card5Sub:"Amazon-URL oder Bewertungen einfügen",card5UrlPlaceholder:"https://www.amazon.de/dp/B0XXXXXXXX",card5Hint:"KI analysiert negative Bewertungen zur Schwächenerkennung.",card5TextPlaceholder:"Optional: Bewertungen einfügen (1-3 Sterne)...",generateBtn:"🚀 Listing generieren",resultsTitle:"Ihr optimiertes Listing",resultTitleTag:"TITEL",resultBulletsTag:"BULLET POINTS",resultDescTag:"BESCHREIBUNG",resultKeywordsTag:"BACKEND-KEYWORDS",copy:"Kopieren",copyAll:"📋 Alles kopieren",footer:"Powered by Claude AI",toastApiSaved:"✅ Gespeichert!",toastCopied:"✅ Kopiert!",toastNoApi:"⚠️ API-Schlüssel eingeben",toastNoProduct:"⚠️ Produkt beschreiben",toastError:"❌ Fehler. API-Schlüssel prüfen.",toastFileLoaded:"✅ {count} Keywords geladen",generating:"Wird generiert...",outputLang:"Deutsch",analysisTitle:"Strategische Analyse",analysisSubtitle:"Entscheidungen verstehen",analysisKwTitle:"KEYWORDS IM TITEL",analysisBulletsTitle:"BULLET POINTS STRATEGIE",analysisReviewTitle:"BEWERTUNGSANALYSE",analysisStrategyTitle:"GESAMTSTRATEGIE",progressStep0:"🔍 Produktvorteile analysieren...",progressStep1:"📡 Datenanalyse...",progressStep2:"✍️ Listing wird erstellt...",progressStep3:"🧠 Strategieanalyse...",card4bTitle:"Titel des Wettbewerbers",card4bSub:"Genauen Wettbewerbertitel einfügen",card4bPlaceholder:"Z.B.: Profi Bremsenentlüfter Set - Automatisch...",card4bHint:"KI nutzt die Struktur und Keywords dieses Titels.",titleEditorHint:"✏️ Titel ändern? Beschreiben Sie die Änderung:",titleEditPlaceholder:"Z.B.: 'Bremsenentlüfter' an den Anfang...",retitleBtn:"Ändern",exportBtn:"📥 Als Excel exportieren",bulletEditorHint:"✏️ Bullet Point ändern oder Winkel anpassen:",bulletEditPlaceholder:"Z.B.: Mehr Haltbarkeit betonen, 2 Jahre Garantie hinzufügen...",rebulletBtn:"Ändern",bulletAll:"Alle",tabCreate:"Erstellen",tabSaved:"Meine Listings",savedTitle:"Meine Listings",savedSubtitle:"Alle gespeicherten Listings, bereit zum Bearbeiten",savedEmptyTitle:"Keine gespeicherten Listings",savedEmptyDesc:"Erstellen Sie ein Listing und klicken Sie auf 'Speichern'.",saveBtn:"💾 Speichern",saveModalTitle:"💾 Listing speichern",saveNamePlaceholder:"Listing-Name (z.B.: Bremsenset V2)...",saveConfirm:"Speichern",savedBtnLoad:"Laden",savedBtnDelete:"Löschen",savedBtnRename:"Umbenennen",savedToastSaved:"✅ Listing gespeichert!",savedToastDeleted:"🗑️ Listing gelöscht",savedToastLoaded:"✅ Listing geladen — bearbeiten und erneut speichern",savedUpdated:"✅ Listing aktualisiert!" },
+  it: { apiKeyBtn:"Chiave API",modalTitle:"Chiave API Claude",modalDesc:"Inserisci la chiave API Anthropic. Salvata solo nel browser.",modalCancel:"Annulla",modalSave:"Salva",heroTitle:"Crea listing Amazon",heroTitle2:"che convertono.",heroDesc:"Genera titoli, bullet point, descrizioni e parole chiave ottimizzati.",step1:"Prodotto",step2:"Keywords",step3:"Concorrente",step4:"Recensioni",step5:"Generazione",card1Title:"Descrizione prodotto",card1Sub:"Descrivi il tuo prodotto",card1Placeholder:"Es.: Bottiglia termica in acciaio...",card2Title:"Caratteristiche",card2Sub:"Dimensioni, quantità, materiali...",card2Placeholder:"Es.: Capacità: 500ml...",card3Title:"Keywords Helium10",card3Sub:"Importa il file Excel",fileUploadText:"Clicca o trascina il file qui",fileUploadHint:".xlsx, .xls o .csv",card4Title:"Listing concorrente",card4Sub:"Incolla il listing del concorrente",card4Placeholder:"Incolla qui il listing...",card5Title:"Recensioni clienti",card5Sub:"Incolla URL Amazon o recensioni",card5UrlPlaceholder:"https://www.amazon.it/dp/B0XXXXXXXX",card5Hint:"L'IA analizzerà le recensioni negative per identificare punti deboli.",card5TextPlaceholder:"Opzionale: incolla recensioni (1-3 stelle)...",generateBtn:"🚀 Genera listing",resultsTitle:"Listing ottimizzato",resultTitleTag:"TITOLO",resultBulletsTag:"BULLET POINTS",resultDescTag:"DESCRIZIONE",resultKeywordsTag:"PAROLE CHIAVE BACKEND",copy:"Copia",copyAll:"📋 Copia tutto",footer:"Powered by Claude AI",toastApiSaved:"✅ Salvata!",toastCopied:"✅ Copiato!",toastNoApi:"⚠️ Inserisci chiave API",toastNoProduct:"⚠️ Descrivi il prodotto",toastError:"❌ Errore. Controlla la chiave.",toastFileLoaded:"✅ {count} keywords caricati",generating:"Generazione...",outputLang:"italiano",analysisTitle:"Analisi strategica",analysisSubtitle:"Capire le scelte del listing",analysisKwTitle:"KEYWORDS NEL TITOLO",analysisBulletsTitle:"STRATEGIA BULLET POINTS",analysisReviewTitle:"ANALISI RECENSIONI",analysisStrategyTitle:"STRATEGIA GLOBALE",progressStep0:"🔍 Analisi benefici prodotto...",progressStep1:"📡 Analisi dati...",progressStep2:"✍️ Scrittura listing...",progressStep3:"🧠 Analisi strategica...",card4bTitle:"Titolo concorrente",card4bSub:"Incolla il titolo esatto del concorrente",card4bPlaceholder:"Es.: Kit Spurgo Freni Professionale...",card4bHint:"L'IA si ispirerà a questo titolo.",titleEditorHint:"✏️ Vuoi modificare il titolo?",titleEditPlaceholder:"Es.: Metti 'Kit Spurgo' per primo...",retitleBtn:"Modifica",exportBtn:"📥 Esporta Excel",bulletEditorHint:"✏️ Modifica un bullet point o cambia l'angolo:",bulletEditPlaceholder:"Es.: Insisti sulla durabilità, aggiungi garanzia 2 anni...",rebulletBtn:"Modifica",bulletAll:"Tutti",tabCreate:"Crea",tabSaved:"I Miei Listing",savedTitle:"I Miei Listing",savedSubtitle:"Tutti i listing salvati, pronti per la modifica",savedEmptyTitle:"Nessun listing salvato",savedEmptyDesc:"Genera un listing e clicca 'Salva' per trovarlo qui.",saveBtn:"💾 Salva",saveModalTitle:"💾 Salva listing",saveNamePlaceholder:"Nome listing (es.: Kit Freni V2)...",saveConfirm:"Salva",savedBtnLoad:"Carica",savedBtnDelete:"Elimina",savedBtnRename:"Rinomina",savedToastSaved:"✅ Listing salvato!",savedToastDeleted:"🗑️ Listing eliminato",savedToastLoaded:"✅ Listing caricato — modifica e salva di nuovo",savedUpdated:"✅ Listing aggiornato!" },
+  es: { apiKeyBtn:"Clave API",modalTitle:"Clave API Claude",modalDesc:"Ingresa tu clave API Anthropic. Solo en tu navegador.",modalCancel:"Cancelar",modalSave:"Guardar",heroTitle:"Crea listings Amazon",heroTitle2:"que convierten.",heroDesc:"Genera títulos, bullet points, descripciones y keywords optimizados.",step1:"Producto",step2:"Keywords",step3:"Competidor",step4:"Reseñas",step5:"Generación",card1Title:"Descripción del producto",card1Sub:"Describe tu producto",card1Placeholder:"Ej.: Botella térmica de acero inoxidable...",card2Title:"Características",card2Sub:"Tamaño, cantidad, materiales...",card2Placeholder:"Ej.: Capacidad: 500ml...",card3Title:"Keywords Helium10",card3Sub:"Importa tu archivo Excel",fileUploadText:"Haz clic o arrastra el archivo",fileUploadHint:".xlsx, .xls o .csv",card4Title:"Listing competidor",card4Sub:"Copia el listing del competidor",card4Placeholder:"Pega el listing aquí...",card5Title:"Reseñas de clientes",card5Sub:"Pega la URL Amazon o las reseñas",card5UrlPlaceholder:"https://www.amazon.es/dp/B0XXXXXXXX",card5Hint:"La IA analizará reseñas negativas para identificar debilidades del competidor.",card5TextPlaceholder:"Opcional: pega reseñas (1-3 estrellas)...",generateBtn:"🚀 Generar listing",resultsTitle:"Tu listing optimizado",resultTitleTag:"TÍTULO",resultBulletsTag:"BULLET POINTS",resultDescTag:"DESCRIPCIÓN",resultKeywordsTag:"KEYWORDS BACKEND",copy:"Copiar",copyAll:"📋 Copiar todo",footer:"Powered by Claude AI",toastApiSaved:"✅ ¡Guardada!",toastCopied:"✅ ¡Copiado!",toastNoApi:"⚠️ Ingresa tu clave API",toastNoProduct:"⚠️ Describe tu producto",toastError:"❌ Error. Verifica tu clave.",toastFileLoaded:"✅ {count} keywords cargados",generating:"Generando...",outputLang:"español",analysisTitle:"Análisis estratégico",analysisSubtitle:"Entender las decisiones del listing",analysisKwTitle:"KEYWORDS EN EL TÍTULO",analysisBulletsTitle:"ESTRATEGIA BULLET POINTS",analysisReviewTitle:"ANÁLISIS RESEÑAS",analysisStrategyTitle:"ESTRATEGIA GLOBAL",progressStep0:"🔍 Analizando beneficios...",progressStep1:"📡 Analizando datos...",progressStep2:"✍️ Redactando listing...",progressStep3:"🧠 Análisis estratégico...",card4bTitle:"Título del competidor",card4bSub:"Pega el título exacto del competidor",card4bPlaceholder:"Ej.: Kit Purga Frenos Profesional...",card4bHint:"La IA se inspirará en este título.",titleEditorHint:"✏️ ¿Quieres cambiar el título?",titleEditPlaceholder:"Ej.: Pon 'Kit Purga' primero...",retitleBtn:"Modificar",exportBtn:"📥 Exportar Excel",bulletEditorHint:"✏️ Modificar un bullet point o ajustar el enfoque:",bulletEditPlaceholder:"Ej.: Insiste más en la durabilidad, añade garantía 2 años...",rebulletBtn:"Modificar",bulletAll:"Todos",tabCreate:"Crear",tabSaved:"Mis Listings",savedTitle:"Mis Listings",savedSubtitle:"Todos tus listings guardados, listos para editar",savedEmptyTitle:"Sin listings guardados",savedEmptyDesc:"Genera un listing y haz clic en 'Guardar' para encontrarlo aquí.",saveBtn:"💾 Guardar",saveModalTitle:"💾 Guardar listing",saveNamePlaceholder:"Nombre del listing (ej.: Kit Frenos V2)...",saveConfirm:"Guardar",savedBtnLoad:"Cargar",savedBtnDelete:"Eliminar",savedBtnRename:"Renombrar",savedToastSaved:"✅ ¡Listing guardado!",savedToastDeleted:"🗑️ Listing eliminado",savedToastLoaded:"✅ Listing cargado — edítalo y guarda de nuevo",savedUpdated:"✅ ¡Listing actualizado!" }
+};
+let currentLang='fr', parsedKeywords=[], apiKey='';
+function switchLanguage(l){ currentLang=l; document.querySelectorAll('[data-i18n]').forEach(el=>{ const k=el.getAttribute('data-i18n'); if(T[l]&&T[l][k]) el.textContent=T[l][k]; }); document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{ const k=el.getAttribute('data-i18n-placeholder'); if(T[l]&&T[l][k]) el.placeholder=T[l][k]; }); }
+function openApiModal(){ document.getElementById('apiModal').classList.add('visible'); const s=localStorage.getItem('claude_api_key'); if(s) document.getElementById('apiKeyInput').value=s; }
+function closeApiModal(){ document.getElementById('apiModal').classList.remove('visible'); }
+function saveApiKey(){ const k=document.getElementById('apiKeyInput').value.trim(); if(k){ apiKey=k; localStorage.setItem('claude_api_key',k); document.getElementById('apiKeyBtn').classList.add('connected'); showToast(T[currentLang].toastApiSaved,'success'); } else { apiKey=''; localStorage.removeItem('claude_api_key'); document.getElementById('apiKeyBtn').classList.remove('connected'); } closeApiModal(); }
+(function(){ const s=localStorage.getItem('claude_api_key'); if(s){ apiKey=s; document.getElementById('apiKeyBtn').classList.add('connected'); } })();
+
+const fz=document.getElementById('fileZone');
+fz.addEventListener('dragover',e=>{e.preventDefault();fz.classList.add('dragover');});
+fz.addEventListener('dragleave',()=>fz.classList.remove('dragover'));
+fz.addEventListener('drop',e=>{e.preventDefault();fz.classList.remove('dragover');if(e.dataTransfer.files.length){document.getElementById('fileInput').files=e.dataTransfer.files;handleFile({target:{files:e.dataTransfer.files}});}});
+
+function handleFile(ev){
+  const f=ev.target.files[0]; if(!f)return;
+  document.getElementById('fileName').textContent=f.name; fz.classList.add('has-file');
+  const r=new FileReader();
+  r.onload=function(e){
+    try{
+      const d=new Uint8Array(e.target.result), wb=XLSX.read(d,{type:'array'}), sh=wb.Sheets[wb.SheetNames[0]], j=XLSX.utils.sheet_to_json(sh,{header:1});
+      parsedKeywords=[];
+      const h=(j[0]||[]).map(x=>String(x||'').trim());
+      let kc=-1, vc=-1;
+
+      // === SMART COLUMN DETECTION (Helium10 / Jungle Scout / generic) ===
+      h.forEach((raw,i)=>{
+        const l=raw.toLowerCase();
+
+        // KEYWORD column: prioritize exact matches first
+        if(kc===-1){
+          if(l==='keyword phrase'||l==='keyword'||l==='search term'||l==='mot clé'||l==='palabra clave'||l==='schlüsselwort') kc=i;
+          else if(l.includes('keyword')||l.includes('phrase')||l.includes('mot cl')) kc=i;
+        }
+
+        // SEARCH VOLUME column: EXACT match first, avoid "trend", "change", "%"
+        if(l==='search volume') vc=i;  // Exact match = highest priority
+        else if(vc===-1 && !l.includes('trend') && !l.includes('change') && !l.includes('%')){
+          if(l==='volume'||l==='monthly search volume'||l==='vol. recherche'||l==='search vol'||l==='monthly searches') vc=i;
+          else if(l.includes('search volume') && !l.includes('trend')) vc=i;
+          else if(l.includes('volume') && !l.includes('trend') && !l.includes('change')) vc=i;
+        }
+      });
+
+      // Fallback
+      if(kc===-1) kc=0;
+      if(vc===-1) vc=1;
+
+      console.log(`[ListingForge] Detected columns: Keyword="${h[kc]}" (col ${kc+1}), Volume="${h[vc]}" (col ${vc+1})`);
+
+      // Parse ALL rows
+      for(let i=1;i<j.length;i++){
+        const row=j[i];
+        if(!row||!row[kc]) continue;
+        const kw=String(row[kc]).trim();
+        if(!kw) continue;
+        // Parse volume: handle numbers, strings with commas, dashes
+        let vol=0;
+        const rawVol=row[vc];
+        if(rawVol!==undefined && rawVol!==null && rawVol!=='' && rawVol!=='-'){
+          vol=parseInt(String(rawVol).replace(/[,.\s]/g,''))||0;
+        }
+        parsedKeywords.push({keyword:kw, volume:vol});
+      }
+
+      // Sort by Search Volume DESCENDING
+      parsedKeywords.sort((a,b)=>b.volume-a.volume);
+
+      // Stats
+      const totalKw=parsedKeywords.length;
+      const withVolume=parsedKeywords.filter(k=>k.volume>0).length;
+      const topVolume=parsedKeywords.length>0?parsedKeywords[0].volume:0;
+      const previewCount=Math.min(50,totalKw);
+
+      // Build preview
+      const p=document.getElementById('keywordsPreview');
+      p.innerHTML=`<div style="padding:6px 0 10px;font-size:0.75rem;font-weight:700;font-family:'Space Mono',monospace;border-bottom:1px solid var(--border);margin-bottom:8px;">
+        <span style="color:var(--accent)">${totalKw} MOTS-CLÉS</span>
+        <span style="color:var(--text-muted);margin-left:8px">|</span>
+        <span style="color:var(--success);margin-left:8px">${withVolume} avec volume</span>
+        <span style="color:var(--text-muted);margin-left:8px">|</span>
+        <span style="color:var(--text-muted);margin-left:8px">Top: ${topVolume.toLocaleString()}/mois</span>
+        <span style="color:var(--text-muted);margin-left:8px">|</span>
+        <span style="color:var(--text-muted);margin-left:8px">Col: "${h[vc]}"</span>
+      </div>`+parsedKeywords.slice(0,previewCount).map((k,i)=>{
+        const volColor=k.volume>=500?'var(--accent)':k.volume>=100?'var(--warning)':k.volume>0?'var(--text-secondary)':'var(--text-muted)';
+        return `<div class="kw-row"><span class="kw-word">${i+1}. ${k.keyword}</span><span class="kw-vol" style="color:${volColor}">${k.volume>0?k.volume.toLocaleString()+'/mo':'—'}</span></div>`;
+      }).join('');
+      p.classList.add('visible');
+
+      showToast(T[currentLang].toastFileLoaded.replace('{count}',totalKw)+` (${withVolume} avec volume)`,'success');
+      updateSteps(2);
+    }catch(err){console.error(err);showToast('❌ '+err.message,'error');}
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function updateSteps(a){ document.querySelectorAll('.step-item').forEach(i=>{const s=parseInt(i.dataset.step);i.classList.remove('active','done');if(s<a)i.classList.add('done');if(s===a)i.classList.add('active');}); document.querySelectorAll('.step-connector').forEach((c,i)=>c.classList.toggle('done',i+1<a)); }
+function showToast(m,t=''){const toast=document.getElementById('toast');toast.textContent=m;toast.className='toast visible'+(t?' '+t:'');setTimeout(()=>toast.classList.remove('visible'),3500);}
+function copyBlock(id,btn){navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{btn.classList.add('copied');const s=btn.querySelector('span'),o=s.textContent;s.textContent='✓';setTimeout(()=>{btn.classList.remove('copied');s.textContent=o;},2000);});}
+function copyAll(){const t=document.getElementById('titleContent').textContent,b=document.getElementById('bulletsContent').textContent,d=document.getElementById('descContent').textContent,k=document.getElementById('kwContent').textContent;navigator.clipboard.writeText(`TITLE:\n${t}\n\nBULLET POINTS:\n${b}\n\nDESCRIPTION:\n${d}\n\nBACKEND KEYWORDS:\n${k}`).then(()=>showToast(T[currentLang].toastCopied,'success'));}
+
+async function callClaude(sys,usr,mt=4096){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:mt,system:sys,messages:[{role:'user',content:usr}]})});
+  if(!r.ok){const e=await r.json();throw new Error(e.error?.message||'API Error');}
+  const d=await r.json(); return d.content.map(c=>c.text||'').join('');
+}
+function setProgress(p,k){document.getElementById('progressFill').style.width=p+'%';const s=document.getElementById('progressStatus');if(k){s.textContent=T[currentLang][k]||k;s.classList.add('visible');}else{s.classList.remove('visible');}}
+
+async function generateListing(){
+  if(!apiKey){showToast(T[currentLang].toastNoApi,'error');openApiModal();return;}
+  currentEditId=null; // Reset — new generation = new listing
+  const productDesc=document.getElementById('productDescription').value.trim();
+  const productSpecs=document.getElementById('productSpecs').value.trim();
+  const competitorListing=document.getElementById('competitorListing').value.trim();
+  const competitorTitle=document.getElementById('competitorTitle').value.trim();
+  const reviewUrl=document.getElementById('reviewUrl').value.trim();
+  const reviewsText=document.getElementById('reviewsText').value.trim();
+  if(!productDesc){showToast(T[currentLang].toastNoProduct,'error');return;}
+
+  const btn=document.getElementById('generateBtn');
+  btn.classList.add('loading');btn.disabled=true;
+  btn.querySelector('.btn-text').textContent=T[currentLang].generating;
+  document.getElementById('progressBar').classList.add('visible');
+  document.getElementById('resultsSection').classList.remove('visible');
+  document.getElementById('analysisSection').classList.remove('visible');
+  updateSteps(5);
+
+  const lang=T[currentLang].outputLang;
+
+  // ===== BUILD SMART KEYWORDS LIST FOR AI =====
+  let kwStr='', kwCompact='';
+  if(parsedKeywords.length>0){
+    // Filter: only keywords WITH search volume, sorted by volume desc
+    const kwWithVol=parsedKeywords.filter(k=>k.volume>0);
+    const kwNoVol=parsedKeywords.filter(k=>k.volume===0);
+
+    // Group by volume tiers for clarity
+    const tier1=kwWithVol.filter(k=>k.volume>=500);  // High volume
+    const tier2=kwWithVol.filter(k=>k.volume>=100&&k.volume<500);  // Medium
+    const tier3=kwWithVol.filter(k=>k.volume>0&&k.volume<100);  // Low
+
+    let sections=[];
+    if(tier1.length>0) sections.push(`=== VOLUME ÉLEVÉ (500+/mois) — PRIORITÉ MAXIMALE — ${tier1.length} mots-clés ===\n`+tier1.map(k=>`${k.keyword} → ${k.volume}/mois`).join('\n'));
+    if(tier2.length>0) sections.push(`=== VOLUME MOYEN (100-499/mois) — ${tier2.length} mots-clés ===\n`+tier2.map(k=>`${k.keyword} → ${k.volume}/mois`).join('\n'));
+    if(tier3.length>0) sections.push(`=== VOLUME FAIBLE (<100/mois) — ${tier3.length} mots-clés ===\n`+tier3.map(k=>`${k.keyword} → ${k.volume}/mois`).join('\n'));
+    if(kwNoVol.length>0) sections.push(`=== SANS VOLUME CONNU — ${kwNoVol.length} mots-clés ===\n`+kwNoVol.map(k=>k.keyword).join(', '));
+
+    kwStr=sections.join('\n\n');
+
+    const total=parsedKeywords.length;
+    const top5=tier1.slice(0,5).map(k=>`${k.keyword} (${k.volume}/mo)`).join(', ');
+    kwCompact=`${total} mots-clés total | ${tier1.length} à fort volume (500+) | ${tier2.length} moyen | Top 5: ${top5}`;
+  }
+
+  let reviewData=reviewsText||'';
+  if(reviewUrl&&!reviewData) reviewData=`[URL des avis concurrent: ${reviewUrl} — Analyser le listing en tenant compte des problèmes typiques pour ce type de produit Amazon. Identifier les plaintes récurrentes probables.]`;
+  const hasReviews=reviewData.length>20;
+
+  try{
+    // ============================================================
+    // STEP 1: PRE-ANALYSE DES BÉNÉFICES PRODUIT
+    // ============================================================
+    setProgress(8,'progressStep0');
+
+    const benefitsResult=await callClaude(
+      `Tu es un expert en psychologie du consommateur et en copywriting Amazon. Tu analyses les produits pour identifier les bénéfices les plus puissants qui déclenchent l'achat. Tu réponds UNIQUEMENT en ${lang}.`,
+      `Analyse ce produit et identifie les 10 bénéfices les plus puissants pour le client. Pas les caractéristiques techniques, mais les VRAIS bénéfices émotionnels et pratiques qui font que quelqu'un ACHÈTE.
+
+PRODUIT: ${productDesc}
+CARACTÉRISTIQUES: ${productSpecs||'Non précisées'}
+${competitorListing ? 'CONCURRENT: '+competitorListing : ''}
+${hasReviews ? 'AVIS NÉGATIFS CONCURRENT: '+reviewData : ''}
+
+Pour chaque bénéfice, donne:
+1. Le bénéfice en 3-5 mots percutants
+2. L'émotion ou le besoin profond que ça satisfait (gain de temps, fierté, sécurité, confort, économie, santé, tranquillité d'esprit, image sociale, etc.)
+3. Une phrase de vente killer qui ferait dire au client "j'en ai BESOIN"
+
+${hasReviews ? 'IMPORTANT: Identifie aussi les 3 peurs/frustrations principales des clients (basé sur les avis négatifs du concurrent) et transforme-les en bénéfices rassurants pour notre produit.' : ''}
+
+Réponds en format structuré:
+<BENEFICES>
+1. [bénéfice] | [émotion/besoin] | [phrase killer]
+2. ...
+</BENEFICES>
+
+<PEURS_CLIENTS>
+[Si avis fournis: les 3 peurs principales. Sinon: les 3 peurs les plus probables pour ce type de produit]
+</PEURS_CLIENTS>
+
+<ANGLE_VENTE>
+[En 2 phrases: quel est l'angle de vente le plus puissant pour ce produit? Quel est le bénéfice #1 qui doit apparaître en premier?]
+</ANGLE_VENTE>`,
+      2048
+    );
+
+    setProgress(25,'progressStep1');
+
+    // ============================================================
+    // STEP 2: GÉNÉRATION DU LISTING AVEC BÉNÉFICES + TOUS LES MOTS-CLÉS
+    // ============================================================
+
+    const sysPrompt=`Tu es le MEILLEUR copywriter Amazon au monde. Tu as une réputation légendaire: chaque listing que tu crées génère des taux de conversion 3x supérieurs à la moyenne. Ton secret? Tu ne vends JAMAIS un produit. Tu vends une TRANSFORMATION. Tu vends ce que le client DEVIENT en utilisant le produit.
+
+=== TES RÈGLES D'OR ===
+
+RÈGLE #1 — BÉNÉFICES AVANT TOUT
+Chaque mot de ton listing répond à la question "Et alors, qu'est-ce que ça m'apporte MOI?". Tu ne dis jamais "acier inoxydable 18/8". Tu dis "Un matériau de qualité chirurgicale qui préserve la pureté de chaque gorgée — zéro goût métallique, zéro produit chimique".
+
+RÈGLE #2 — MOTS-CLÉS = INVISIBLES MAIS OMNIPRÉSENTS
+Tu intègres un MAXIMUM de mots-clés à fort volume dans le titre, les bullets ET la description. Mais c'est invisible: la lecture reste fluide et naturelle. Tu ne fais JAMAIS de keyword stuffing. Tu élimines TOUT mot-clé qui ne correspond pas au produit.
+
+RÈGLE #3 — BULLETS LONGS ET HYPNOTIQUES
+Chaque bullet point fait entre 350 et 500 caractères. C'est un mini-argumentaire de vente. Structure de chaque bullet:
+→ BÉNÉFICE CLÉ EN MAJUSCULES (4-8 mots percutants)
+→ Développement émotionnel: pourquoi ce bénéfice change la vie du client
+→ Preuve ou détail technique qui crédibilise
+→ Résultat concret que le client va vivre
+Chaque bullet doit donner ENVIE, créer une IMAGE MENTALE du client en train d'utiliser le produit et d'en profiter.
+
+RÈGLE #4 — DESCRIPTION QUI RACONTE UNE HISTOIRE
+La description n'est pas une liste de features. C'est une mini-histoire en 3 actes:
+1) Le problème/frustration du client (accroche émotionnelle)
+2) La solution = ton produit (avec mots-clés naturellement intégrés)
+3) La vie transformée du client après l'achat (projection positive)
+
+RÈGLE #5 — EXPLOITER LES FAIBLESSES DU CONCURRENT
+Si des avis négatifs du concurrent sont fournis, tu RASSURES directement sur ces points dans les bullets. Chaque peur du client = une opportunité de vente.
+
+RÈGLE #6 — TITRE: INSPIRE-TOI DU CONCURRENT MAIS SURPASSE-LE
+Si un titre concurrent est fourni, analyse sa structure (ordre des mots-clés, séparateurs, bénéfices mentionnés). Reprends les mots-clés à fort volume qu'il utilise, mais restructure MIEUX: mot-clé #1 en tout premier, bénéfice différenciateur, et supprime le superflu. Ton titre doit être plus clair, plus vendeur, et mieux optimisé SEO.
+
+=== LIMITES AMAZON ===
+- Titre: max 200 caractères
+- Chaque Bullet Point: entre 350 et 500 caractères (UTILISE cet espace!)
+- Description: max 2000 caractères
+- Backend Keywords: max 249 bytes
+- Langue: ${lang}
+
+=== FORMAT OBLIGATOIRE ===
+<TITRE>
+[titre optimisé — mot-clé principal en premier, bénéfice #1, différenciation]
+</TITRE>
+
+<BULLETS>
+• [Bullet 1 — 350-500 chars — BÉNÉFICE #1 EN MAJUSCULES + développement complet émotionnel + preuve + résultat]
+• [Bullet 2 — 350-500 chars]
+• [Bullet 3 — 350-500 chars]
+• [Bullet 4 — 350-500 chars]
+• [Bullet 5 — 350-500 chars]
+</BULLETS>
+
+<DESCRIPTION>
+[Description persuasive 1500-2000 chars, en paragraphes courts, storytelling émotionnel]
+</DESCRIPTION>
+
+<BACKEND>
+[Mots-clés NON déjà dans le listing, séparés par espaces, max 249 bytes]
+</BACKEND>
+
+<ANALYSE_TITRE_KW>
+[Par ligne: MOT-CLÉ | volume recherche | raison d'inclusion]
+</ANALYSE_TITRE_KW>
+
+<ANALYSE_BULLETS>
+[Pour chaque bullet 1-5: explique la stratégie de vente derrière — quel bénéfice, quelle émotion, pourquoi cet ordre]
+</ANALYSE_BULLETS>
+
+<ANALYSE_REVIEWS>
+[Si avis fournis: défauts du concurrent identifiés + comment le listing y répond. Sinon: "NONE"]
+</ANALYSE_REVIEWS>
+
+<STRATEGIE>
+[Stratégie complète en 4-6 phrases]
+</STRATEGIE>`;
+
+    setProgress(40,'progressStep2');
+
+    const usrMsg=`Crée un listing Amazon EXCEPTIONNEL en ${lang}.
+
+=== PRÉ-ANALYSE DES BÉNÉFICES (déjà réalisée) ===
+${benefitsResult}
+
+=== DESCRIPTION DU PRODUIT ===
+${productDesc}
+
+=== CARACTÉRISTIQUES SPÉCIFIQUES ===
+${productSpecs||'Non renseigné'}
+
+=== LISTE COMPLÈTE DES MOTS-CLÉS HELIUM10 (${parsedKeywords.length} mots-clés, classés par volume) ===
+${kwStr||'Non fournis — utilise les mots-clés les plus logiques pour ce type de produit'}
+
+=== TITRE DU CONCURRENT (à analyser et surpasser) ===
+${competitorTitle||'Non fourni'}
+
+=== LISTING DU CONCURRENT ===
+${competitorListing||'Non fourni'}
+
+=== AVIS CLIENTS DU CONCURRENT ===
+${reviewData||'Non fournis'}
+
+=== INSTRUCTIONS CRITIQUES ===
+1. Les mots-clés ci-dessus sont classés par VOLUME DE RECHERCHE MENSUEL en 3 tiers. Les mots-clés à VOLUME ÉLEVÉ (500+/mois) sont ta PRIORITÉ ABSOLUE — ils DOIVENT être intégrés dans le titre et les bullets. Les mots-clés à volume moyen sont secondaires. Les mots-clés à faible volume = bonus si ça rentre naturellement.
+2. ÉLIMINE tous les mots-clés qui n'ont RIEN À VOIR avec le produit décrit (ex: si le produit est un kit de purge frein, élimine "outils et dépannage" ou mots-clés génériques).
+3. Utilise la pré-analyse des bénéfices ci-dessus pour structurer tes bullets autour des bénéfices les plus puissants.
+3. Chaque bullet DOIT faire entre 350 et 500 caractères. Pas de bullets courts! C'est un mini-argumentaire de vente à chaque fois.
+4. Le titre: commence par le mot-clé #1 à plus fort volume pertinent. Si un titre concurrent est fourni, analyse-le et fais MIEUX (meilleure structure, plus de mots-clés à fort volume, bénéfice #1 visible).
+5. La description raconte une HISTOIRE — accroche émotionnelle → solution → vie transformée.
+6. Si des avis négatifs sont fournis, CHAQUE peur client identifiée doit être adressée dans au moins 1 bullet.
+7. Les mots-clés backend = UNIQUEMENT les mots qui ne sont PAS déjà dans le listing visible.
+8. TOUT le contenu en ${lang}.
+9. Remplis TOUTES les balises d'analyse avec des informations détaillées.`;
+
+    setProgress(55,'progressStep2');
+    const result=await callClaude(sysPrompt,usrMsg,8000);
+    setProgress(85,'progressStep3');
+
+    const ext=tag=>{const m=result.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`));return m?m[1].trim():'';};
+    const title=ext('TITRE')||'Erreur';
+    const bullets=ext('BULLETS')||'Erreur';
+    const desc=ext('DESCRIPTION')||'Erreur';
+    const backend=ext('BACKEND')||'Erreur';
+    const aKw=ext('ANALYSE_TITRE_KW');
+    const aBullets=ext('ANALYSE_BULLETS');
+    const aReviews=ext('ANALYSE_REVIEWS');
+    const aStrat=ext('STRATEGIE');
+
+    document.getElementById('titleContent').textContent=title;
+    document.getElementById('bulletsContent').textContent=bullets;
+    document.getElementById('descContent').textContent=desc;
+    document.getElementById('kwContent').textContent=backend;
+    document.getElementById('titleCount').textContent=`${title.length}/200 chars`;
+    document.getElementById('descCount').textContent=`${desc.length}/2000 chars`;
+    document.getElementById('kwCount').textContent=`${new Blob([backend]).size}/249 bytes`;
+
+    document.getElementById('resultsSection').classList.add('visible');
+
+    // ===== ANALYSIS =====
+    // Keywords in title — CROSS-REFERENCE with REAL Helium10 data
+    const kwBody=document.getElementById('analysisKwBody');
+    if(parsedKeywords.length>0){
+      const titleLower=title.toLowerCase();
+      // Find all keywords from Helium10 that appear in the title
+      const foundInTitle=parsedKeywords.filter(kw=>{
+        const kwLower=kw.keyword.toLowerCase();
+        return titleLower.includes(kwLower);
+      });
+      // Remove duplicates (if "kit purge frein" matches AND "purge frein" matches, keep the longest)
+      const deduped=[];
+      foundInTitle.sort((a,b)=>b.keyword.length-a.keyword.length);
+      foundInTitle.forEach(kw=>{
+        const dominated=deduped.some(d=>d.keyword.toLowerCase().includes(kw.keyword.toLowerCase()));
+        if(!dominated) deduped.push(kw);
+      });
+      deduped.sort((a,b)=>b.volume-a.volume);
+
+      const introText={fr:'Mots-clés Helium10 détectés dans le titre (volumes RÉELS) :',en:'Helium10 keywords found in title (REAL volumes):',de:'Helium10-Keywords im Titel (ECHTE Volumen):',it:'Keywords Helium10 nel titolo (volumi REALI):',es:'Keywords Helium10 en el título (volúmenes REALES):'}[currentLang];
+
+      let h=`<p style="margin-bottom:0.75rem">${introText}</p><div class="kw-chip-list">`;
+      deduped.forEach(kw=>{
+        const volColor=kw.volume>=500?'var(--accent)':kw.volume>=100?'var(--warning)':'var(--text-secondary)';
+        h+=`<div class="kw-chip"><span>${kw.keyword}</span><span class="kw-chip-vol" style="color:${volColor}">${kw.volume>0?kw.volume.toLocaleString()+'/mo':'N/A'}</span></div>`;
+      });
+      h+='</div>';
+
+      // Also show top keywords NOT in the title that SHOULD be considered
+      const missingHighVol=parsedKeywords.filter(kw=>kw.volume>=300&&!titleLower.includes(kw.keyword.toLowerCase())).slice(0,8);
+      if(missingHighVol.length>0){
+        const missText={fr:'⚠️ Mots-clés à fort volume NON présents dans le titre :',en:'⚠️ High-volume keywords NOT in title:',de:'⚠️ Keywords mit hohem Volumen NICHT im Titel:',it:'⚠️ Keywords ad alto volume NON nel titolo:',es:'⚠️ Keywords de alto volumen NO en el título:'}[currentLang];
+        h+=`<p style="margin-top:1rem;color:var(--warning);font-size:0.82rem">${missText}</p><div class="kw-chip-list" style="margin-top:6px">`;
+        missingHighVol.forEach(kw=>{
+          h+=`<div class="kw-chip" style="border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.05)"><span style="color:var(--text-muted)">${kw.keyword}</span><span class="kw-chip-vol" style="color:var(--warning)">${kw.volume.toLocaleString()}/mo</span></div>`;
+        });
+        h+='</div>';
+      }
+
+      // Then show AI's strategic explanation if available
+      if(aKw){
+        h+=`<div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)"><p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">💡 Analyse IA :</p><p style="font-size:0.82rem">${aKw.replace(/\n/g,'<br>')}</p></div>`;
+      }
+      kwBody.innerHTML=h;
+    }else if(aKw){
+      kwBody.innerHTML=`<p>${aKw.replace(/\n/g,'<br>')}</p>`;
+    }else kwBody.innerHTML='<p>N/A</p>';
+
+    // Bullets strategy
+    const bBody=document.getElementById('analysisBulletsBody');
+    if(aBullets){
+      const bLines=aBullets.split('\n').filter(l=>l.trim());
+      let bH='',n=0;
+      bLines.forEach(line=>{
+        const c=line.replace(/^[-•\d.)\s]+/,'').trim();
+        if(c){n++;bH+=`<div class="bullet-explanation"><div class="be-number">BULLET ${n}</div><p>${c}</p></div>`;}
+      });
+      bBody.innerHTML=bH||`<p>${aBullets}</p>`;
+    }else bBody.innerHTML='<p>N/A</p>';
+
+    // Reviews analysis
+    const rCard=document.getElementById('analysisReviewCard');
+    const rBody=document.getElementById('analysisReviewBody');
+    if(aReviews&&aReviews!=='NONE'&&hasReviews){
+      rCard.style.display='block';
+      const rLines=aReviews.split('\n').filter(l=>l.trim());
+      let rH='';
+      rLines.forEach((line,i)=>{
+        const c=line.replace(/^[-•\d.)\s]+/,'').trim();
+        if(c){
+          const cls=i<3?'negative':'opportunity';
+          const lbl=i<3?({fr:'DÉFAUT IDENTIFIÉ',en:'WEAKNESS FOUND',de:'SCHWÄCHE ERKANNT',it:'DEBOLEZZA',es:'DEBILIDAD'}[currentLang]):({fr:'OPPORTUNITÉ EXPLOITÉE',en:'OPPORTUNITY EXPLOITED',de:'CHANCE GENUTZT',it:'OPPORTUNITÀ',es:'OPORTUNIDAD'}[currentLang]);
+          rH+=`<div class="review-insight"><div class="insight-label ${cls}">${lbl}</div><p>${c}</p></div>`;
+        }
+      });
+      rBody.innerHTML=rH||`<p>${aReviews}</p>`;
+    }else rCard.style.display='none';
+
+    // Strategy
+    const sCard=document.getElementById('analysisStrategyCard');
+    sCard.classList.toggle('full-width',rCard.style.display==='none');
+    const sBody=document.getElementById('analysisStrategyBody');
+    sBody.innerHTML=aStrat?`<p>${aStrat.replace(/\n/g,'</p><p>')}</p>`:'<p>N/A</p>';
+
+    setProgress(100,'');
+    document.getElementById('analysisSection').classList.add('visible');
+    setTimeout(()=>document.getElementById('resultsSection').scrollIntoView({behavior:'smooth',block:'start'}),200);
+
+  }catch(err){
+    console.error(err);
+    showToast(T[currentLang].toastError+' — '+err.message,'error');
+  }finally{
+    btn.classList.remove('loading');btn.disabled=false;
+    btn.querySelector('.btn-text').textContent=T[currentLang].generateBtn;
+    setTimeout(()=>{document.getElementById('progressBar').classList.remove('visible');document.getElementById('progressFill').style.width='0%';document.getElementById('progressStatus').classList.remove('visible');},1500);
+  }
+}
+
+// ==================== REGENERATE TITLE ====================
+async function regenerateTitle(){
+  if(!apiKey) return;
+  const request=document.getElementById('titleEditRequest').value.trim();
+  if(!request){showToast('✏️ Décrivez la modification souhaitée','error');return;}
+  const currentTitle=document.getElementById('titleContent').textContent;
+  const productDesc=document.getElementById('productDescription').value.trim();
+  const competitorTitle=document.getElementById('competitorTitle').value.trim();
+  const btn=document.getElementById('retitleBtn');
+  btn.disabled=true;btn.textContent='⏳...';
+
+  // Build top keywords reference
+  let kwRef='';
+  if(parsedKeywords.length>0){
+    kwRef=parsedKeywords.filter(k=>k.volume>=100).slice(0,30).map(k=>`${k.keyword} (${k.volume}/mo)`).join(', ');
+  }
+
+  try{
+    const newTitle=await callClaude(
+      `Tu es un expert en titres Amazon. Tu optimises les titres pour le SEO et la conversion. Max 200 caractères. Langue: ${T[currentLang].outputLang}.`,
+      `Titre actuel: "${currentTitle}"
+Produit: ${productDesc}
+${competitorTitle?'Titre concurrent: "'+competitorTitle+'"':''}
+${kwRef?'Mots-clés à fort volume: '+kwRef:''}
+
+DEMANDE DE MODIFICATION: ${request}
+
+Réponds UNIQUEMENT avec le nouveau titre optimisé, rien d'autre. Max 200 caractères.`,
+      500
+    );
+    const clean=newTitle.replace(/^["']|["']$/g,'').trim();
+    document.getElementById('titleContent').textContent=clean;
+    document.getElementById('titleCount').textContent=`${clean.length}/200 chars`;
+    // Update analysis with new title
+    if(parsedKeywords.length>0){
+      const titleLower=clean.toLowerCase();
+      const found=parsedKeywords.filter(kw=>titleLower.includes(kw.keyword.toLowerCase()));
+      found.sort((a,b)=>b.volume-a.volume);
+      const deduped=[];
+      found.forEach(kw=>{if(!deduped.some(d=>d.keyword.toLowerCase().includes(kw.keyword.toLowerCase())))deduped.push(kw);});
+    }
+    showToast('✅ Titre modifié !','success');
+    document.getElementById('titleEditRequest').value='';
+  }catch(err){
+    showToast('❌ '+err.message,'error');
+  }finally{
+    btn.disabled=false;btn.innerHTML='🔄 <span data-i18n="retitleBtn">'+(T[currentLang].retitleBtn||'Modifier')+'</span>';
+  }
+}
+
+// ==================== REGENERATE BULLET ====================
+async function regenerateBullet(){
+  if(!apiKey) return;
+  const request=document.getElementById('bulletEditRequest').value.trim();
+  if(!request){showToast('✏️ Décrivez la modification souhaitée','error');return;}
+  const target=document.getElementById('bulletSelect').value;
+  const currentBullets=document.getElementById('bulletsContent').textContent;
+  const productDesc=document.getElementById('productDescription').value.trim();
+  const btn=document.getElementById('rebulletBtn');
+  btn.disabled=true;btn.textContent='⏳...';
+
+  let kwRef='';
+  if(parsedKeywords.length>0) kwRef=parsedKeywords.filter(k=>k.volume>=100).slice(0,30).map(k=>`${k.keyword} (${k.volume}/mo)`).join(', ');
+
+  const lang=T[currentLang].outputLang;
+  const isAll=target==='all';
+
+  try{
+    const result=await callClaude(
+      `Tu es le meilleur copywriter Amazon au monde. Tu modifies des bullet points pour les rendre plus percutants. Chaque bullet fait 350-500 caractères: BÉNÉFICE EN MAJUSCULES + développement émotionnel + preuve + résultat. Langue: ${lang}.`,
+      `Bullets actuels:
+${currentBullets}
+
+Produit: ${productDesc}
+${kwRef?'Mots-clés à fort volume: '+kwRef:''}
+
+DEMANDE: ${isAll?'Modifie TOUS les 5 bullets':'Modifie UNIQUEMENT le Bullet '+target+' (garde les autres identiques)'} selon cette instruction: ${request}
+
+Réponds UNIQUEMENT avec les 5 bullet points (format: • [bullet]), rien d'autre. Chaque bullet doit faire 350-500 caractères.${isAll?'':' Ne modifie que le bullet demandé, garde les autres EXACTEMENT identiques.'}`,
+      4000
+    );
+    const clean=result.trim();
+    document.getElementById('bulletsContent').textContent=clean;
+    showToast('✅ Bullet'+(isAll?'s modifiés':' '+target+' modifié')+' !','success');
+    document.getElementById('bulletEditRequest').value='';
+  }catch(err){
+    showToast('❌ '+err.message,'error');
+  }finally{
+    btn.disabled=false;btn.innerHTML='🔄 <span data-i18n="rebulletBtn">'+(T[currentLang].rebulletBtn||'Modifier')+'</span>';
+  }
+}
+
+// ==================== EXPORT EXCEL ====================
+function exportExcel(){
+  const title=document.getElementById('titleContent').textContent;
+  const bullets=document.getElementById('bulletsContent').textContent;
+  const desc=document.getElementById('descContent').textContent;
+  const backend=document.getElementById('kwContent').textContent;
+
+  // Split bullets into individual lines
+  const bulletLines=bullets.split('\n').filter(l=>l.trim()).map(l=>l.replace(/^•\s*/,'').trim());
+
+  // Build worksheet data
+  const data=[
+    ['Section','Contenu','Caractères'],
+    ['Titre',title,title.length],
+    ['','',''],
+    ['Bullet Point 1',bulletLines[0]||'',(bulletLines[0]||'').length],
+    ['Bullet Point 2',bulletLines[1]||'',(bulletLines[1]||'').length],
+    ['Bullet Point 3',bulletLines[2]||'',(bulletLines[2]||'').length],
+    ['Bullet Point 4',bulletLines[3]||'',(bulletLines[3]||'').length],
+    ['Bullet Point 5',bulletLines[4]||'',(bulletLines[4]||'').length],
+    ['','',''],
+    ['Description',desc,desc.length],
+    ['','',''],
+    ['Backend Keywords',backend,new Blob([backend]).size+' bytes'],
+  ];
+
+  // Add keywords used if available
+  if(parsedKeywords.length>0){
+    data.push(['','','']);
+    data.push(['=== MOTS-CLÉS HELIUM10 ===','Volume/mois','Dans le titre?']);
+    const titleLower=title.toLowerCase();
+    parsedKeywords.filter(k=>k.volume>0).forEach(kw=>{
+      const inTitle=titleLower.includes(kw.keyword.toLowerCase())?'✅':'';
+      data.push([kw.keyword,kw.volume,inTitle]);
+    });
+  }
+
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  // Set column widths
+  ws['!cols']=[{wch:20},{wch:80},{wch:15}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Listing Amazon');
+  XLSX.writeFile(wb,'listing-amazon-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  showToast('📥 Excel exporté !','success');
+}
+
+// ==================== TAB SYSTEM ====================
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  if(tab==='create'){
+    document.getElementById('tabCreate').classList.add('active');
+    document.getElementById('panelCreate').classList.add('active');
+  }else{
+    document.getElementById('tabSaved').classList.add('active');
+    document.getElementById('panelSaved').classList.add('active');
+    renderSavedListings();
+  }
+}
+
+// ==================== SAVE SYSTEM (localStorage) ====================
+let currentEditId=null; // track if we're editing an existing listing
+
+function getSavedListings(){
+  try{ return JSON.parse(localStorage.getItem('listingforge_saved')||'[]'); }
+  catch(e){ return []; }
+}
+function saveToStorage(arr){ localStorage.setItem('listingforge_saved',JSON.stringify(arr)); updateSavedCount(); }
+function updateSavedCount(){ const c=getSavedListings().length; document.getElementById('savedCount').textContent=c; }
+
+function openSaveModal(){
+  const modal=document.getElementById('saveModal');
+  const input=document.getElementById('saveNameInput');
+  // Pre-fill with product description first words or existing name
+  if(currentEditId){
+    const listings=getSavedListings();
+    const existing=listings.find(l=>l.id===currentEditId);
+    if(existing) input.value=existing.name;
+  }else{
+    const desc=document.getElementById('productDescription').value.trim();
+    input.value=desc.split(/[.,\n]/)[0].substring(0,60)||'';
+  }
+  modal.classList.add('visible');
+  setTimeout(()=>input.focus(),100);
+}
+function closeSaveModal(){ document.getElementById('saveModal').classList.remove('visible'); }
+
+function confirmSave(){
+  const name=document.getElementById('saveNameInput').value.trim();
+  if(!name){ showToast('⚠️ Donnez un nom au listing','error'); return; }
+
+  const listing={
+    id: currentEditId || Date.now().toString(36)+'_'+Math.random().toString(36).substring(2,6),
+    name: name,
+    date: new Date().toISOString(),
+    lang: currentLang,
+    title: document.getElementById('titleContent').textContent,
+    bullets: document.getElementById('bulletsContent').textContent,
+    description: document.getElementById('descContent').textContent,
+    backend: document.getElementById('kwContent').textContent,
+    // Also save input data so it can be re-edited
+    inputs: {
+      productDesc: document.getElementById('productDescription').value,
+      productSpecs: document.getElementById('productSpecs').value,
+      competitorListing: document.getElementById('competitorListing').value,
+      competitorTitle: document.getElementById('competitorTitle').value,
+      reviewUrl: document.getElementById('reviewUrl').value,
+      reviewsText: document.getElementById('reviewsText').value,
+    }
+  };
+
+  let listings=getSavedListings();
+  if(currentEditId){
+    // Update existing
+    const idx=listings.findIndex(l=>l.id===currentEditId);
+    if(idx!==-1) listings[idx]=listing;
+    else listings.unshift(listing);
+    showToast(T[currentLang].savedUpdated||'✅ Listing mis à jour !','success');
+  }else{
+    listings.unshift(listing);
+    showToast(T[currentLang].savedToastSaved||'✅ Listing sauvegardé !','success');
+  }
+  saveToStorage(listings);
+  currentEditId=listing.id;
+  closeSaveModal();
+}
+
+function renderSavedListings(){
+  const listings=getSavedListings();
+  const grid=document.getElementById('savedGrid');
+  const empty=document.getElementById('savedEmpty');
+
+  if(listings.length===0){
+    empty.style.display='block';
+    grid.innerHTML='';
+    return;
+  }
+  empty.style.display='none';
+
+  const langFlags={fr:'🇫🇷',en:'🇬🇧',de:'🇩🇪',it:'🇮🇹',es:'🇪🇸'};
+  const loadTxt=T[currentLang].savedBtnLoad||'Charger';
+  const delTxt=T[currentLang].savedBtnDelete||'Supprimer';
+  const renTxt=T[currentLang].savedBtnRename||'Renommer';
+
+  grid.innerHTML=listings.map(l=>{
+    const d=new Date(l.date);
+    const dateStr=d.toLocaleDateString(currentLang==='fr'?'fr-FR':'en-US',{day:'2-digit',month:'short',year:'numeric'});
+    const timeStr=d.toLocaleTimeString(currentLang==='fr'?'fr-FR':'en-US',{hour:'2-digit',minute:'2-digit'});
+    const titlePreview=(l.title||'').substring(0,120)+(l.title.length>120?'...':'');
+    const bulletCount=(l.bullets||'').split('•').filter(b=>b.trim()).length;
+    const titleLen=(l.title||'').length;
+    const descLen=(l.description||'').length;
+
+    return `<div class="saved-card">
+      <div class="saved-card-header">
+        <div class="saved-card-name">${escHtml(l.name)}</div>
+        <div class="saved-card-date">${dateStr}<br>${timeStr}</div>
+      </div>
+      <div class="saved-card-lang">${langFlags[l.lang]||''} ${(l.lang||'fr').toUpperCase()}</div>
+      <div class="saved-card-title">${escHtml(titlePreview)}</div>
+      <div class="saved-card-stats">
+        <span class="saved-card-stat">📝 ${titleLen}/200</span>
+        <span class="saved-card-stat">💡 ${bulletCount} bullets</span>
+        <span class="saved-card-stat">📄 ${descLen}/2000</span>
+      </div>
+      <div class="saved-card-actions">
+        <button class="btn-load" onclick="loadSavedListing('${l.id}')">${loadTxt}</button>
+        <button class="btn-rename" onclick="renameListing('${l.id}')">${renTxt}</button>
+        <button class="btn-delete" onclick="deleteListing('${l.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function loadSavedListing(id){
+  const listings=getSavedListings();
+  const l=listings.find(x=>x.id===id);
+  if(!l) return;
+
+  currentEditId=l.id;
+
+  // Restore input fields
+  if(l.inputs){
+    document.getElementById('productDescription').value=l.inputs.productDesc||'';
+    document.getElementById('productSpecs').value=l.inputs.productSpecs||'';
+    document.getElementById('competitorListing').value=l.inputs.competitorListing||'';
+    document.getElementById('competitorTitle').value=l.inputs.competitorTitle||'';
+    document.getElementById('reviewUrl').value=l.inputs.reviewUrl||'';
+    document.getElementById('reviewsText').value=l.inputs.reviewsText||'';
+  }
+
+  // Restore result fields
+  document.getElementById('titleContent').textContent=l.title||'';
+  document.getElementById('bulletsContent').textContent=l.bullets||'';
+  document.getElementById('descContent').textContent=l.description||'';
+  document.getElementById('kwContent').textContent=l.backend||'';
+  document.getElementById('titleCount').textContent=`${(l.title||'').length}/200 chars`;
+  document.getElementById('descCount').textContent=`${(l.description||'').length}/2000 chars`;
+  document.getElementById('kwCount').textContent=`${new Blob([l.backend||'']).size}/249 bytes`;
+
+  // Show results section
+  document.getElementById('resultsSection').classList.add('visible');
+  // Hide analysis (was from previous generation, not saved)
+  document.getElementById('analysisSection').classList.remove('visible');
+
+  // Switch to create tab
+  switchTab('create');
+  showToast(T[currentLang].savedToastLoaded||'✅ Listing chargé','success');
+
+  // Scroll to results
+  setTimeout(()=>document.getElementById('resultsSection').scrollIntoView({behavior:'smooth',block:'start'}),300);
+}
+
+function deleteListing(id){
+  if(!confirm(T[currentLang].savedBtnDelete+'?')) return;
+  let listings=getSavedListings();
+  listings=listings.filter(l=>l.id!==id);
+  saveToStorage(listings);
+  if(currentEditId===id) currentEditId=null;
+  renderSavedListings();
+  showToast(T[currentLang].savedToastDeleted||'🗑️ Listing supprimé','success');
+}
+
+function renameListing(id){
+  const listings=getSavedListings();
+  const l=listings.find(x=>x.id===id);
+  if(!l) return;
+  const newName=prompt(T[currentLang].savedBtnRename||'Renommer',l.name);
+  if(newName&&newName.trim()){
+    l.name=newName.trim();
+    l.date=new Date().toISOString(); // update date
+    saveToStorage(listings);
+    renderSavedListings();
+  }
+}
+
+// Init saved count on load
+updateSavedCount();
+
+// Make save modal closable by clicking overlay
+document.getElementById('saveModal').addEventListener('click',function(e){if(e.target===this)closeSaveModal();});
+
+document.getElementById('productDescription').addEventListener('input',function(){if(this.value.trim())updateSteps(1);});
+document.getElementById('competitorListing').addEventListener('input',function(){if(this.value.trim())updateSteps(3);});
+document.getElementById('reviewUrl').addEventListener('input',function(){if(this.value.trim())updateSteps(4);});
+document.getElementById('reviewsText').addEventListener('input',function(){if(this.value.trim())updateSteps(4);});
+document.getElementById('apiModal').addEventListener('click',function(e){if(e.target===this)closeApiModal();});
+</script>
+</body>
+</html>
